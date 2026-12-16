@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Street dog tracker</title>
+<meta name="description" content="One place for the street dogs in your area: log each dog, and post rescues, feeding rounds and drives that anyone can filter by area.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&family=Mukta:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#15120d);--ink:light-dark(#1d1a14,#f3eee5);--mute:light-dark(#6b6356,#b3a996);
+--band:light-dark(#f6b51e,#2b2108);--bandink:light-dark(#1d1a14,#f8c94f);
+--card:light-dark(#f7f3ec,#1f1a13);--line:light-dark(#e2d9ca,#3a3122);
+--acc:light-dark(#1f47d6,#93a9ff);--accink:light-dark(#ffffff,#0d1430);
+--ok:light-dark(#11734a,#62d39d);--warn:light-dark(#9a5600,#ffb547);--bad:light-dark(#bf1f2b,#ff7d84)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Mukta,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.stat b{font-family:"Baloo 2",system-ui,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:16px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.band{background:var(--band);color:var(--bandink);padding:20px 0 22px}
+.top{display:flex;gap:16px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0 0 6px;font-weight:700}
+.sub{margin:0;max-width:56ch;font-size:17px}
+.dog-art{width:clamp(88px,20vw,150px);flex:none}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px}
+.stat{background:light-dark(rgb(255 255 255/.55),rgb(0 0 0/.28));border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-size:clamp(28px,6vw,40px);line-height:1}
+.stat span{font-size:14px}
+.stat.alert b{color:var(--bad)}
+.bar{display:block;position:relative;height:8px;border-radius:4px;background:light-dark(rgb(0 0 0/.12),rgb(255 255 255/.16));margin-top:6px;overflow:visible}
+.bar i{display:block;height:100%;border-radius:4px;background:var(--acc)}
+.bar s{position:absolute;left:70%;top:-3px;bottom:-3px;width:2px;background:currentColor;opacity:.7}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.note{margin-top:14px;padding:10px 14px;border-radius:10px;background:var(--card);border:1px solid var(--line)}
+.tabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:16px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.tab{background:none;border:0;padding:8px 12px;min-height:44px;border-radius:10px;font-weight:600;color:var(--mute)}
+.tab[aria-selected=true]{color:var(--ink);background:var(--card)}
+.primary{background:var(--acc);color:var(--accink);border:0;border-radius:12px;padding:10px 18px;min-height:44px;font-weight:600}
+.tabs .primary{margin-inline-start:auto}
+.ghost{background:none;border:1px solid var(--line);border-radius:12px;padding:8px 14px;min-height:44px}
+.danger{background:none;border:1px solid var(--bad);color:var(--bad);border-radius:12px;padding:8px 14px;min-height:44px}
+.filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:14px}
+@media(max-width:600px){.filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.filters input{grid-column:1/-1}}
+input,select,textarea{font-size:16px;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;width:100%}
+textarea{min-height:80px;resize:vertical}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chips button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;min-height:40px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.count{color:var(--mute);font-size:14px;margin:10px 0 6px}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.dog{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.av{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 22px "Baloo 2",sans-serif}
+.info{flex:1;display:block}
+.info strong{font-size:18px}
+.info small{display:block;color:var(--mute);font-size:14px}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tg{font-size:13px;border-radius:6px;padding:1px 8px;border:1px solid currentColor;white-space:nowrap}
+.tg.ok{color:var(--ok)}.tg.warn{color:var(--warn)}.tg.bad{color:var(--bad)}.tg.mute{color:var(--mute)}
+.tg.hot{background:var(--bad);color:var(--bg);border-color:var(--bad)}
+.ex{font-style:normal;font-size:12px;color:var(--mute);border:1px dashed var(--mute);border-radius:6px;padding:0 6px;margin-inline-start:6px;vertical-align:2px}
+.seen{flex:none;font-size:13px;color:var(--mute);text-align:end;max-width:8em}
+.empty{text-align:center;color:var(--mute);padding:30px 10px}
+.arow{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.ahead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.ahead strong{font-size:19px}
+.ahead span{color:var(--mute);font-size:14px}
+.ahead .hp{color:var(--bad);font-weight:600}
+.meter{display:grid;grid-template-columns:6.5em minmax(0,1fr) 3em;gap:10px;align-items:center;margin-top:8px;font-size:15px}
+.meter .bar{margin:0}
+.meter b{text-align:end}
+.arow .ghost{margin-top:10px}
+footer{margin:28px 0 40px;padding-top:16px;border-top:1px solid var(--line);color:var(--mute);font-size:15px}
+footer .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#csvbox{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;margin-top:8px}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet[hidden]{display:none}
+.panel{background:var(--bg);width:100%;max-width:640px;max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px 24px}
+@media(min-width:700px){.sheet{align-items:center}.panel{border-radius:18px}}
+.panel h2{margin:0 0 4px;font-size:28px;line-height:1.1}
+.panel form{display:grid;gap:14px;margin-top:10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label.f{display:grid;gap:4px;font-weight:600;font-size:15px}
+label.f small,.hint{font-weight:400;color:var(--mute);font-size:14px}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:6px}
+legend{font-weight:600;font-size:15px;padding:0;margin-bottom:4px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:inline-block;border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px;line-height:26px}
+.seg input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.check{display:flex;gap:10px;align-items:center;font-size:15px}
+.check input{width:22px;height:22px;min-height:0;flex:none}
+.photo{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.photo img{width:110px;height:110px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px}
+.actions .danger{margin-inline-end:auto}
+.err{color:var(--bad);font-size:14px;margin:0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;z-index:20;max-width:calc(100% - 32px)}
+.toast[hidden]{display:none}
+.toast button{background:none;border:0;color:inherit;font-weight:700;text-decoration:underline;min-height:36px}
+@media(prefers-reduced-motion:no-preference){.dog{transition:border-color .15s}.dog:hover{border-color:var(--acc)}}
+.about{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 16px}
+.about summary{cursor:pointer;font:700 22px/1.2 "Baloo 2",system-ui,sans-serif;padding:12px 0;min-height:44px}
+.about h3{font-size:17px;margin:14px 0 2px}
+.about p{margin:0 0 6px;max-width:70ch}
+.about ul{margin:0 0 6px;padding-inline-start:20px;max-width:70ch}
+.about .last{margin-bottom:14px}
+.boardbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+.boardbar p{margin:0;flex:1 1 20em}
+.pfilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px}
+.post{display:block;width:100%;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.post.done{opacity:.62}
+.ph{display:block;font-size:18px;margin:6px 0 2px}
+.post small{color:var(--mute);font-size:14px}
+.pb{display:block;margin-top:4px}
+.ptype{display:inline-block;font-size:13px;font-weight:600;border-radius:6px;padding:1px 8px;color:var(--bg)}
+.ptype.rescue{background:var(--bad)}.ptype.feeding{background:var(--ok)}.ptype.drive{background:var(--acc)}.ptype.news{background:var(--warn)}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap top">
+    <div>
+      <h1>Street dog tracker</h1>
+      <p class="sub">One place for the street dogs in your area: log each dog, and post rescues, feeding rounds and drives that anyone can filter by area.</p>
+    </div>
+    <svg class="dog-art" viewBox="0 0 160 150" role="img" aria-label="A sitting street dog with a notched ear">
+      <ellipse cx="80" cy="142" rx="56" ry="6" fill="currentColor" opacity=".18"/>
+      <path d="M52 138c-6-30 0-62 16-78l26 2c14 18 18 48 12 76z" fill="#b9773a"/>
+      <path d="M66 138c-2-20 2-40 12-52 10 12 14 32 12 52z" fill="#f2dcb8"/>
+      <path d="M104 132c18 2 30-6 34-20" fill="none" stroke="#b9773a" stroke-width="9" stroke-linecap="round"/>
+      <path d="M58 62c-2-22 8-38 24-38s28 14 26 36c-2 14-14 22-26 22s-22-8-24-20z" fill="#c98a4b"/>
+      <path d="M62 34l-8-26 22 14z" fill="#9c5f2c"/>
+      <path d="M100 32l10-26-6 5-4-4-4 6-8 12z" fill="#9c5f2c"/>
+      <ellipse cx="82" cy="66" rx="14" ry="10" fill="#f2dcb8"/>
+      <ellipse cx="82" cy="60" rx="5" ry="3.5" fill="#1d1a14"/>
+      <circle cx="72" cy="48" r="3.4" fill="#1d1a14"/><circle cx="93" cy="48" r="3.4" fill="#1d1a14"/>
+      <path d="M58 86c14 8 34 8 46 0" fill="none" stroke="#1f47d6" stroke-width="6" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="wrap stats" id="stats" aria-live="polite"></div>
+</header>
+
+<div class="wrap"><p class="note" id="note" hidden></p></div>
+
+<div class="wrap">
+  <details class="about" open>
+    <summary>About this project</summary>
+    <h3>Why I'm building it</h3>
+    <p>I care deeply about protecting street dogs from cruelty. Today, rescue requests, feeding schedules, vaccination and sterilisation drives and other announcements are scattered across WhatsApp groups, social media and word of mouth. That makes it hard to coordinate care, or to respond quickly when a dog needs help.</p>
+    <h3>The idea</h3>
+    <p>One place for everything about the street dogs in a neighbourhood, where anyone can filter by area to see what is happening near them. Dog welfare foundations, feeders and volunteers, and ordinary citizens could all use it.</p>
+    <h3>What works today</h3>
+    <ul>
+      <li>A board for rescue requests, feeding rounds, vaccination and sterilisation drives and announcements, filtered by area and type. Posts can be marked closed once a dog is rescued or a drive is over.</li>
+      <li>Log a dog with its area, landmark, sterilisation status and rabies vaccine date.</li>
+      <li>Filter dogs by area, or by what they need: not sterilised, no or overdue vaccine, injured or sick.</li>
+      <li>See which areas need help most, measured against the 70% rabies vaccination share the WHO advises.</li>
+    </ul>
+    <h3>What's next</h3>
+    <ul>
+      <li>Talk to dog welfare foundations, feeders and residents to check the problem is as real as I think.</li>
+      <li>Shape the board around what they tell me, such as alerts for a chosen area.</li>
+      <li>Add a shared database, so everyone in an area sees the same dogs and posts.</li>
+    </ul>
+    <p class="hint last">This is a working prototype. It saves what you add in your own browser, and the example dogs and posts are made up.</p>
+  </details>
+</div>
+
+<nav class="wrap tabs" aria-label="Views">
+  <button class="tab" id="t-dogs" aria-selected="true">Dogs</button>
+  <button class="tab" id="t-areas" aria-selected="false">By area</button>
+  <button class="tab" id="t-board" aria-selected="false">Board</button>
+  <button class="primary" id="add">Log a dog</button>
+</nav>
+
+<main class="wrap">
+  <section id="v-dogs">
+    <div class="filters">
+      <input id="q" type="search" placeholder="Search name, area, colour or notes" aria-label="Search dogs">
+      <select id="area" aria-label="Area"><option value="">All areas</option></select>
+      <select id="sort" aria-label="Sort by">
+        <option value="seen">Last seen first</option>
+        <option value="help">Needs help first</option>
+        <option value="name">Name A to Z</option>
+        <option value="area">Area A to Z</option>
+      </select>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Show">
+      <button data-f="all" aria-pressed="true">All dogs</button>
+      <button data-f="help" aria-pressed="false">Needs help</button>
+      <button data-f="noster" aria-pressed="false">Not sterilised</button>
+      <button data-f="novacc" aria-pressed="false">No or overdue vaccine</button>
+      <button data-f="flag" aria-pressed="false">Injured or sick</button>
+      <button data-f="gone" aria-pressed="false">Not seen in 30 days</button>
+    </div>
+    <p class="count" id="count"></p>
+    <ul class="list" id="list"></ul>
+    <p class="empty" id="empty" hidden></p>
+  </section>
+
+  <section id="v-areas" hidden>
+    <p class="count">Areas with the most dogs needing help come first. The line on each bar marks 70%, the share of dogs the WHO advises vaccinating against rabies.</p>
+    <div id="areas"></div>
+  </section>
+
+  <section id="v-board" hidden>
+    <div class="boardbar">
+      <p class="count">Rescue requests, feeding rounds, drives and announcements, all in one place. Pick an area to see what's happening near you.</p>
+      <button class="primary" id="addpost">New post</button>
+    </div>
+    <div class="pfilters">
+      <select id="parea" aria-label="Area"><option value="">All areas</option></select>
+      <select id="pshow" aria-label="Show"><option value="open">Open posts</option><option value="all">All posts, including closed</option></select>
+    </div>
+    <div class="chips" id="pchips" role="group" aria-label="Type of post">
+      <button data-p="all" aria-pressed="true">Everything</button>
+      <button data-p="rescue" aria-pressed="false">Rescue</button>
+      <button data-p="feeding" aria-pressed="false">Feeding</button>
+      <button data-p="drive" aria-pressed="false">Vaccination and sterilisation drives</button>
+      <button data-p="news" aria-pressed="false">Announcements</button>
+    </div>
+    <p class="count" id="pcount"></p>
+    <ul class="list" id="plist"></ul>
+    <p class="empty" id="pempty" hidden></p>
+  </section>
+
+  <footer>
+    <p>Log dogs, not people. Please don't write anyone's name, phone number or house number here. A dog "needs help" when it isn't sterilised, has no rabies shot or one over a year old, or is marked injured or sick.</p>
+    <div class="row">
+      <button class="ghost" id="csv">Copy as CSV</button>
+      <button class="ghost" id="clearex" hidden>Remove examples</button>
+    </div>
+    <textarea id="csvbox" hidden readonly aria-label="CSV data"></textarea>
+    <p id="saved"></p>
+  </footer>
+</main>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="ftitle">
+    <h2 id="ftitle">Log a dog</h2>
+    <p class="hint" id="fsub">Only the name and area are needed. Fill in what you know.</p>
+    <form id="form" novalidate>
+      <div class="two">
+        <label class="f">Name or nickname<input id="f-name" maxlength="40" required autocomplete="off"></label>
+        <label class="f">Area or street<input id="f-area" maxlength="60" list="arealist" required autocomplete="off"></label>
+      </div>
+      <datalist id="arealist"></datalist>
+      <label class="f">Landmark <small>optional, like "near the tea stall"</small><input id="f-spot" maxlength="80" autocomplete="off"></label>
+      <div class="two">
+        <label class="f">Sex<select id="f-sex"><option value="unk">Not sure</option><option value="f">Female</option><option value="m">Male</option></select></label>
+        <label class="f">Age<select id="f-age"><option value="unk">Not sure</option><option value="pup">Puppy</option><option value="adult">Adult</option><option value="old">Old</option></select></label>
+      </div>
+      <label class="f">Colour and markings<input id="f-coat" maxlength="60" autocomplete="off" placeholder="Tan with a white chest"></label>
+      <fieldset>
+        <legend>Sterilised?</legend>
+        <div class="seg">
+          <label><input type="radio" name="ster" value="yes"><span>Yes</span></label>
+          <label><input type="radio" name="ster" value="sched"><span>Booked</span></label>
+          <label><input type="radio" name="ster" value="no"><span>No</span></label>
+          <label><input type="radio" name="ster" value="unk" checked><span>Not sure</span></label>
+        </div>
+        <label class="check"><input type="checkbox" id="f-notch"> Ear notch or tip seen (a common sign of sterilisation)</label>
+      </fieldset>
+      <fieldset>
+        <legend>Vaccinated against rabies?</legend>
+        <div class="seg">
+          <label><input type="radio" name="vacc" value="yes"><span>Yes</span></label>
+          <label><input type="radio" name="vacc" value="no"><span>No</span></label>
+          <label><input type="radio" name="vacc" value="unk" checked><span>Not sure</span></label>
+        </div>
+        <label class="f" id="vdate-l">Date of last shot <small>a booster is due every year</small><input type="date" id="f-vdate"></label>
+      </fieldset>
+      <fieldset>
+        <label class="check"><input type="checkbox" id="f-help"> Needs help now (injured, sick, pregnant or with puppies)</label>
+        <input id="f-helpnote" maxlength="120" placeholder="What's wrong?" aria-label="What's wrong" hidden>
+      </fieldset>
+      <label class="f">Last seen
+        <span class="two"><input type="date" id="f-seen"><button type="button" class="ghost" id="seentoday">Seen today</button></span>
+      </label>
+      <div class="f">
+        <span>Photo <small class="hint">optional</small></span>
+        <div class="photo">
+          <img id="f-img" alt="Photo of this dog" hidden>
+          <label class="ghost" style="display:inline-flex;align-items:center">Choose photo<input type="file" id="f-photo" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"></label>
+          <button type="button" class="ghost" id="rmphoto" hidden>Remove photo</button>
+        </div>
+      </div>
+      <label class="f">Notes<textarea id="f-notes" maxlength="500" placeholder="Temperament, who feeds them, vet visits"></textarea></label>
+      <p class="err" id="ferr" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="danger" id="del" hidden>Delete</button>
+        <button type="button" class="ghost" id="cancel">Cancel</button>
+        <button type="submit" class="primary" id="savebtn">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="sheet" id="psheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="ptitle">
+    <h2 id="ptitle">New post</h2>
+    <p class="hint" id="psub">Share a rescue, a feeding round, a drive or news for an area.</p>
+    <form id="pform" novalidate>
+      <fieldset>
+        <legend>Type</legend>
+        <div class="seg">
+          <label><input type="radio" name="ptype" value="rescue" checked><span>Rescue</span></label>
+          <label><input type="radio" name="ptype" value="feeding"><span>Feeding</span></label>
+          <label><input type="radio" name="ptype" value="drive"><span>Drive</span></label>
+          <label><input type="radio" name="ptype" value="news"><span>Announcement</span></label>
+        </div>
+      </fieldset>
+      <div class="two">
+        <label class="f">Area or street<input id="p-area" maxlength="60" list="arealist" required autocomplete="off"></label>
+        <label class="f">When <small>optional</small><input type="date" id="p-date"></label>
+      </div>
+      <label class="f">Headline<input id="p-title" maxlength="80" required autocomplete="off" placeholder="Injured pup near the bus stop"></label>
+      <label class="f">Details<textarea id="p-body" maxlength="600" placeholder="What's happening, what help is needed, where exactly"></textarea></label>
+      <label class="check"><input type="checkbox" id="p-done"> Closed (rescued, done or over)</label>
+      <p class="hint">Please don't post anyone's phone number or house number.</p>
+      <p class="err" id="perr" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="danger" id="pdel" hidden>Delete</button>
+        <button type="button" class="ghost" id="pcancel">Cancel</button>
+        <button type="submit" class="primary" id="psave">Post</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden><span id="tmsg"></span><button id="tundo" hidden>Undo</button></div>
+
+<script>
+(function () {
+  // Saves everything in this browser's local storage, so the tracker works on any static host.
+  const KEY = 'street-dog-tracker:';
+  const listeners = {};
+  const load = col => { try { return JSON.parse(localStorage.getItem(KEY + col) || '{}') || {}; } catch { return {}; } };
+  const store = (col, obj) => {
+    try { localStorage.setItem(KEY + col, JSON.stringify(obj)); }
+    catch { throw {code: 'quota_exceeded'}; }
+  };
+  const change = (type, id, data) => ({type, doc: {id, data: () => data}});
+  const emit = (col, changes) => (listeners[col] || []).forEach(fn => fn({docChanges: () => changes, metadata: {fromCache: false}}));
+
+  const db = {
+    collection(col) {
+      return {
+        onSnapshot(fn) {
+          (listeners[col] = listeners[col] || []).push(fn);
+          const all = load(col);
+          setTimeout(() => fn({docChanges: () => Object.entries(all).map(([id, d]) => change('added', id, d)), metadata: {fromCache: false}}), 0);
+          return () => { listeners[col] = (listeners[col] || []).filter(f => f !== fn); };
+        }
+      };
+    },
+    doc(path) {
+      const i = path.indexOf('/'), col = path.slice(0, i), id = path.slice(i + 1);
+      return {
+        async get() { const d = load(col)[id]; return {exists: d !== undefined, data: () => d}; },
+        async set(data) {
+          const all = load(col), had = Object.prototype.hasOwnProperty.call(all, id);
+          all[id] = JSON.parse(JSON.stringify(data));
+          store(col, all);
+          emit(col, [change(had ? 'modified' : 'added', id, all[id])]);
+        },
+        async delete() {
+          const all = load(col);
+          if (!Object.prototype.hasOwnProperty.call(all, id)) return;
+          delete all[id];
+          store(col, all);
+          emit(col, [change('removed', id, undefined)]);
+        }
+      };
+    }
+  };
+
+  // Made-up examples on a first visit, so the tracker isn't empty. "Remove examples" clears them.
+  try {
+    if (!localStorage.getItem(KEY + 'seeded')) {
+      const pad = n => String(n).padStart(2, '0');
+      const day = off => { const d = new Date(); d.setDate(d.getDate() + off); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+      const now = Date.now();
+      const dog = (id, o, i) => [id, Object.assign({spot: '', sex: 'unk', age: 'unk', coat: '', ster: 'unk', notch: false, vacc: 'unk', vdate: '',
+        help: false, helpNote: '', seen: day(0), notes: '', hasPhoto: false, example: true, added: now - i * 1000, updated: now - i * 1000}, o)];
+      const dogs = Object.fromEntries([
+        dog('dex1', {name: 'Bholu', area: 'Main Gate road', spot: 'Near the tea stall', sex: 'm', age: 'adult', coat: 'Tan with a white chest',
+          ster: 'yes', notch: true, vacc: 'yes', vdate: day(-120), seen: day(0), notes: 'Very friendly. Fed every evening by the stall owner.'}, 1),
+        dog('dex2', {name: 'Kaali', area: 'Lakeside road', spot: 'Bus stop', sex: 'f', age: 'adult', coat: 'Black', ster: 'no', vacc: 'no',
+          help: true, helpNote: 'Limping on her front left leg', seen: day(-1)}, 2),
+        dog('dex3', {name: 'Chhotu', area: 'Market lane', age: 'pup', coat: 'Brown with a black muzzle', seen: day(-3), notes: 'One of three pups behind the vegetable stalls.'}, 3),
+        dog('dex4', {name: 'Rani', area: 'Lakeside road', sex: 'f', age: 'old', coat: 'White with brown patches', ster: 'yes', notch: true,
+          vacc: 'yes', vdate: day(-400), seen: day(-10)}, 4)
+      ]);
+      const post = (id, o, i) => [id, Object.assign({date: '', done: false, example: true, added: now - i * 1000, updated: now - i * 1000}, o)];
+      const posts = Object.fromEntries([
+        post('pex1', {type: 'rescue', area: 'Lakeside road', title: 'Limping dog at the bus stop needs a vet', date: day(0),
+          body: 'Black female, front left leg. Calm with feeders. Needs a lift to a vet and someone to stay with her.'}, 1),
+        post('pex2', {type: 'feeding', area: 'Main Gate road', title: 'Evening feeding round at 7 PM', date: day(1),
+          body: 'Feeders meet at the tea stall. Extra rice, eggs and clean water bowls are welcome.'}, 2),
+        post('pex3', {type: 'drive', area: 'Market lane', title: 'Anti-rabies vaccination camp', date: day(5),
+          body: 'A local welfare group is planning a free vaccination camp. Bring dogs you feed on a leash if you can.'}, 3),
+        post('pex4', {type: 'news', area: 'Lakeside road', title: 'Old blankets wanted for winter nights', date: day(2),
+          body: 'Drop clean old blankets at the bus stop shelter for the older dogs.'}, 4)
+      ]);
+      localStorage.setItem(KEY + 'dogs', JSON.stringify(dogs));
+      localStorage.setItem(KEY + 'posts', JSON.stringify(posts));
+      localStorage.setItem(KEY + 'seeded', '1');
+    }
+  } catch {}
+
+  window.claude = {use: async name => name === 'db' ? db : null};
+})();
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const dayNum = s => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return null; const [y, m, d] = s.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
+const daysAgo = s => { const n = dayNum(s); return n == null ? null : dayNum(today()) - n; };
+const fmt = s => { const n = dayNum(s); return n == null ? '' : new Date(n * 864e5).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}); };
+const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
+const pick = (v, ok, dflt) => ok.includes(v) ? v : dflt;
+
+const dogs = new Map();
+let db = null, mode = 'loading', canWrite = true, filter = 'all', editing = null, photoNew = undefined, timer = null, loaded = false;
+
+function clean(id, d) {
+  d = d || {};
+  return {
+    id, name: str(d.name, 40) || 'Unnamed', area: str(d.area, 60) || 'No area', spot: str(d.spot, 80),
+    sex: pick(d.sex, ['f','m','unk'], 'unk'), age: pick(d.age, ['pup','adult','old','unk'], 'unk'), coat: str(d.coat, 60),
+    ster: pick(d.ster, ['yes','sched','no','unk'], 'unk'), notch: d.notch === true,
+    vacc: pick(d.vacc, ['yes','no','unk'], 'unk'), vdate: dayNum(d.vdate) == null ? '' : d.vdate,
+    help: d.help === true, helpNote: str(d.helpNote, 120), seen: dayNum(d.seen) == null ? '' : d.seen,
+    notes: str(d.notes, 500), hasPhoto: d.hasPhoto === true, example: d.example === true,
+    added: typeof d.added === 'number' ? d.added : 0, updated: typeof d.updated === 'number' ? d.updated : 0
+  };
+}
+const vstate = d => d.vacc === 'yes' ? ((daysAgo(d.vdate) ?? 0) > 365 ? 'due' : 'ok') : d.vacc === 'no' ? 'none' : 'unk';
+const needs = d => d.help || d.ster === 'no' || vstate(d) === 'none' || vstate(d) === 'due';
+const akey = a => a.trim().toLowerCase().replace(/\s+/g, ' ');
+const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
+
+function note(t) { const n = $('#note'); n.textContent = t || ''; n.hidden = !t; }
+
+function renderStats() {
+  const all = [...dogs.values()], n = all.length;
+  const st = all.filter(d => d.ster === 'yes').length, vc = all.filter(d => vstate(d) === 'ok').length, hp = all.filter(needs).length;
+  const bar = p => `<i class="bar"><i style="width:${p}%"></i><s title="70% goal"></s></i>`;
+  $('#stats').innerHTML =
+    `<div class="stat"><b>${n}</b><span>dogs logged</span></div>` +
+    `<div class="stat"><b>${pct(st, n)}%</b><span>sterilised</span>${bar(pct(st, n))}</div>` +
+    `<div class="stat"><b>${pct(vc, n)}%</b><span>vaccinated, in date</span>${bar(pct(vc, n))}</div>` +
+    `<div class="stat alert"><b>${hp}</b><span>need help</span></div>`;
+}
+
+function areaGroups() {
+  const g = new Map();
+  for (const d of dogs.values()) { const k = akey(d.area); if (!g.has(k)) g.set(k, {label: d.area.trim(), dogs: []}); g.get(k).dogs.push(d); }
+  return g;
+}
+
+function renderAreaControls() {
+  const g = [...areaGroups()].sort((a, b) => a[1].label.localeCompare(b[1].label));
+  const sel = $('#area'), cur = sel.value;
+  sel.innerHTML = '<option value="">All areas</option>' + g.map(([k, v]) => `<option value="${esc(k)}">${esc(v.label)} (${v.dogs.length})</option>`).join('');
+  sel.value = g.some(([k]) => k === cur) ? cur : '';
+  $('#arealist').innerHTML = g.map(([, v]) => `<option value="${esc(v.label)}">`).join('');
+}
+
+function tags(d) {
+  const S = {yes: ['ok', d.notch ? 'Sterilised, ear notched' : 'Sterilised'], sched: ['warn', 'Sterilisation booked'], no: ['bad', 'Not sterilised'], unk: ['mute', d.notch ? 'Ear notch seen' : 'Sterilised? Not sure']}[d.ster];
+  const vs = vstate(d);
+  const V = {ok: ['ok', d.vdate ? 'Vaccinated ' + fmt(d.vdate) : 'Vaccinated'], due: ['warn', 'Vaccine overdue'], none: ['bad', 'Not vaccinated'], unk: ['mute', 'Vaccine? Not sure']}[vs];
+  let h = `<span class="tg ${S[0]}">${esc(S[1])}</span><span class="tg ${V[0]}">${esc(V[1])}</span>`;
+  if (d.help) h += `<span class="tg hot">${esc(d.helpNote ? 'Needs help: ' + d.helpNote : 'Needs help')}</span>`;
+  return h;
+}
+
+function seenText(d) {
+  const a = daysAgo(d.seen);
+  if (a == null) return '';
+  if (a <= 0) return 'Seen today';
+  if (a === 1) return 'Seen yesterday';
+  if (a < 60) return `Seen ${a} days ago`;
+  return 'Seen ' + fmt(d.seen);
+}
+
+function visible() {
+  const q = $('#q').value.trim().toLowerCase(), ak = $('#area').value;
+  let list = [...dogs.values()].filter(d => {
+    if (ak && akey(d.area) !== ak) return false;
+    if (filter === 'help' && !needs(d)) return false;
+    if (filter === 'noster' && d.ster !== 'no') return false;
+    if (filter === 'novacc' && !['none', 'due'].includes(vstate(d))) return false;
+    if (filter === 'flag' && !d.help) return false;
+    if (filter === 'gone' && !((daysAgo(d.seen) ?? 0) > 30)) return false;
+    if (q && ![d.name, d.area, d.spot, d.coat, d.notes, d.helpNote].join(' ').toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const s = $('#sort').value, seenN = d => dayNum(d.seen) ?? -1;
+  list.sort((a, b) =>
+    s === 'name' ? a.name.localeCompare(b.name) :
+    s === 'area' ? a.area.localeCompare(b.area) || a.name.localeCompare(b.name) :
+    s === 'help' ? (needs(b) - needs(a)) || (b.help - a.help) || seenN(b) - seenN(a) :
+    seenN(b) - seenN(a) || b.updated - a.updated);
+  return list;
+}
+
+function renderList() {
+  const list = visible(), n = dogs.size;
+  $('#count').textContent = n ? `Showing ${list.length} of ${n} dogs` : '';
+  $('#list').innerHTML = list.map(d => `<li><button class="dog" data-id="${esc(d.id)}">
+    <span class="av" style="background:hsl(${hue(d.id)} 45% 42%)" aria-hidden="true">${esc(d.name.charAt(0).toUpperCase())}</span>
+    <span class="info"><strong>${esc(d.name)}</strong>${d.example ? '<em class="ex">Example</em>' : ''}
+      <small>${esc(d.area)}${d.spot ? ' · ' + esc(d.spot) : ''}${d.coat ? ' · ' + esc(d.coat) : ''}</small>
+      <span class="tags">${tags(d)}</span></span>
+    <span class="seen">${esc(seenText(d))}</span></button></li>`).join('');
+  const e = $('#empty');
+  e.hidden = list.length > 0;
+  e.textContent = mode === 'loading' ? 'Loading the dog list…' : n ? 'No dogs match these filters.' : canWrite ? 'No dogs logged yet. Tap "Log a dog" to add the first one.' : 'No dogs logged yet.';
+}
+
+function renderAreas() {
+  const g = [...areaGroups().entries()].map(([k, v]) => {
+    const n = v.dogs.length;
+    return {k, label: v.label, n, hp: v.dogs.filter(needs).length,
+      st: pct(v.dogs.filter(d => d.ster === 'yes').length, n), vc: pct(v.dogs.filter(d => vstate(d) === 'ok').length, n)};
+  }).sort((a, b) => b.hp - a.hp || a.st - b.st || a.label.localeCompare(b.label));
+  const m = (l, p) => `<div class="meter"><span>${l}</span><i class="bar"><i style="width:${p}%"></i><s></s></i><b>${p}%</b></div>`;
+  $('#areas').innerHTML = g.length ? g.map(a => `<div class="arow">
+    <div class="ahead"><strong>${esc(a.label)}</strong><span>${a.n} ${a.n === 1 ? 'dog' : 'dogs'}${a.hp ? ` · <span class="hp">${a.hp} need help</span>` : ' · none need help'}</span></div>
+    ${m('Sterilised', a.st)}${m('Vaccinated', a.vc)}
+    <button class="ghost" data-area="${esc(a.k)}">See these dogs</button></div>`).join('')
+    : `<p class="empty">${mode === 'loading' ? 'Loading…' : 'Areas show here once dogs are logged.'}</p>`;
+}
+
+function render() {
+  renderStats(); renderAreaControls(); renderList(); renderAreas(); renderBoard();
+  $('#clearex').hidden = !canWrite || ![...dogs.values(), ...posts.values()].some(d => d.example);
+  $('#add').hidden = !canWrite;
+}
+
+function setView(v) {
+  for (const k of ['dogs', 'areas', 'board']) { $('#v-' + k).hidden = v !== k; $('#t-' + k).setAttribute('aria-selected', v === k); }
+}
+
+let toastT = null, undoFn = null;
+function toast(msg, undo) {
+  $('#tmsg').textContent = msg; $('#tundo').hidden = !undo; undoFn = undo || null; $('#toast').hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { $('#toast').hidden = true; undoFn = null; }, undo ? 8000 : 3500);
+}
+
+function dbError(e) {
+  const c = e && e.code;
+  if (c === 'quota_exceeded') return 'Your browser’s storage is full, so this couldn’t be saved. Removing photos or example dogs makes room.';
+  return 'This couldn’t be saved just now. Try again.';
+}
+
+/* ---------- form ---------- */
+const radio = (name, v) => { const r = document.querySelector(`input[name=${name}][value=${v}]`); if (r) r.checked = true; };
+const radioVal = name => (document.querySelector(`input[name=${name}]:checked`) || {}).value;
+function syncForm() {
+  $('#vdate-l').hidden = radioVal('vacc') !== 'yes';
+  $('#f-helpnote').hidden = !$('#f-help').checked;
+}
+function showImg(src) { const i = $('#f-img'); if (src) { i.src = src; i.hidden = false; } else { i.removeAttribute('src'); i.hidden = true; } $('#rmphoto').hidden = !src; }
+
+function openForm(id) {
+  const d = id ? dogs.get(id) : null;
+  editing = d ? d.id : null; photoNew = undefined;
+  $('#ftitle').textContent = d ? d.name : 'Log a dog';
+  $('#fsub').textContent = d ? (d.example ? 'This is a made-up example dog.' : 'Update what has changed.') : 'Only the name and area are needed. Fill in what you know.';
+  $('#f-name').value = d ? d.name : ''; $('#f-area').value = d ? d.area : ($('#area').value ? ($('#area').selectedOptions[0].textContent.replace(/ \(\d+\)$/, '')) : '');
+  $('#f-spot').value = d ? d.spot : ''; $('#f-sex').value = d ? d.sex : 'unk'; $('#f-age').value = d ? d.age : 'unk'; $('#f-coat').value = d ? d.coat : '';
+  radio('ster', d ? d.ster : 'unk'); $('#f-notch').checked = d ? d.notch : false;
+  radio('vacc', d ? d.vacc : 'unk'); $('#f-vdate').value = d ? d.vdate : '';
+  $('#f-help').checked = d ? d.help : false; $('#f-helpnote').value = d ? d.helpNote : '';
+  $('#f-seen').value = d ? d.seen : today(); $('#f-notes').value = d ? d.notes : '';
+  $('#f-vdate').max = today(); $('#f-seen').max = today();
+  $('#f-photo').value = ''; showImg(null); $('#ferr').textContent = '';
+  $('#del').hidden = !d || !canWrite; $('#savebtn').hidden = !canWrite;
+  for (const el of $('#form').elements) if (el.id !== 'cancel') el.disabled = !canWrite;
+  syncForm();
+  $('#sheet').hidden = false; document.body.style.overflow = 'hidden';
+  if (d && d.hasPhoto && db) {
+    const want = d.id;
+    db.doc('photos/' + d.id).get().then(s => {
+      const img = s.exists ? s.data().img : '';
+      if (editing === want && photoNew === undefined && typeof img === 'string' && img.startsWith('data:image/jpeg;base64,')) showImg(img);
+    }).catch(() => {});
+  }
+  setTimeout(() => (canWrite ? $('#f-name') : $('#cancel')).focus(), 30);
+}
+function closeForm() { $('#sheet').hidden = true; document.body.style.overflow = ''; editing = null; }
+
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const s = Math.min(1, 480 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.72);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+async function save(ev) {
+  ev.preventDefault();
+  if (!canWrite) return;
+  const name = $('#f-name').value.trim(), area = $('#f-area').value.trim();
+  const vacc = radioVal('vacc'), vdate = vacc === 'yes' ? $('#f-vdate').value : '', seen = $('#f-seen').value;
+  const err = !name ? 'Add a name or nickname.' : !area ? 'Add an area or street.' :
+    (vdate && daysAgo(vdate) < 0) ? 'The shot date can’t be in the future.' : (seen && daysAgo(seen) < 0) ? 'The last seen date can’t be in the future.' : '';
+  if (err) { $('#ferr').textContent = err; return; }
+  const old = editing ? dogs.get(editing) : null;
+  const id = old ? old.id : 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const hasPhoto = photoNew === undefined ? !!(old && old.hasPhoto) : !!photoNew;
+  const rec = {name, area, spot: $('#f-spot').value.trim(), sex: $('#f-sex').value, age: $('#f-age').value, coat: $('#f-coat').value.trim(),
+    ster: radioVal('ster') || 'unk', notch: $('#f-notch').checked, vacc: vacc || 'unk', vdate,
+    help: $('#f-help').checked, helpNote: $('#f-help').checked ? $('#f-helpnote').value.trim() : '', seen, notes: $('#f-notes').value.trim(),
+    hasPhoto, example: !!(old && old.example), added: old ? old.added : Date.now(), updated: Date.now()};
+  if (!db) { dogs.set(id, clean(id, rec)); render(); closeForm(); toast('Saved on this screen only'); return; }
+  const btn = $('#savebtn'); btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    if (photoNew) await db.doc('photos/' + id).set({img: photoNew});
+    else if (photoNew === null && old && old.hasPhoto) await db.doc('photos/' + id).delete();
+    await db.doc('dogs/' + id).set(rec);
+    closeForm(); toast(old ? 'Changes saved' : name + ' added');
+  } catch (e) { $('#ferr').textContent = dbError(e); }
+  finally { btn.disabled = false; btn.textContent = 'Save'; }
+}
+
+async function del() {
+  const d = dogs.get(editing); if (!d) return;
+  const id = d.id, rec = {...d}; delete rec.id;
+  let photo = null;
+  if (!db) { dogs.delete(id); render(); closeForm(); toast(d.name + ' removed', () => { dogs.set(id, clean(id, rec)); render(); }); return; }
+  try {
+    if (d.hasPhoto) { const s = await db.doc('photos/' + id).get().catch(() => null); photo = s && s.exists ? s.data().img : null; }
+    await db.doc('dogs/' + id).delete();
+    if (d.hasPhoto) await db.doc('photos/' + id).delete().catch(() => {});
+    closeForm();
+    toast(d.name + ' removed', async () => {
+      try { if (typeof photo === 'string') await db.doc('photos/' + id).set({img: photo}); await db.doc('dogs/' + id).set(rec); toast(d.name + ' is back'); }
+      catch (e) { toast(dbError(e)); }
+    });
+  } catch (e) { $('#ferr').textContent = dbError(e); }
+}
+
+/* ---------- csv ---------- */
+function csv() {
+  const head = ['name','area','landmark','sex','age','colour','sterilised','ear_notch','vaccinated','last_shot','vaccine_status','needs_help','help_note','last_seen','notes','example'];
+  const q = v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const rows = [...dogs.values()].sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name)).map(d =>
+    [d.name, d.area, d.spot, d.sex, d.age, d.coat, d.ster, d.notch, d.vacc, d.vdate, vstate(d), needs(d), d.helpNote, d.seen, d.notes, d.example].map(q).join(','));
+  return [head.join(','), ...rows].join('\n');
+}
+
+/* ---------- events ---------- */
+$('#t-dogs').addEventListener('click', () => setView('dogs'));
+$('#t-areas').addEventListener('click', () => setView('areas'));
+$('#add').addEventListener('click', () => openForm(null));
+$('#list').addEventListener('click', e => { const b = e.target.closest('.dog'); if (b) openForm(b.dataset.id); });
+$('#areas').addEventListener('click', e => { const b = e.target.closest('[data-area]'); if (!b) return; $('#area').value = b.dataset.area; setView('dogs'); renderList(); window.scrollTo({top: 0}); });
+$('#chips').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; for (const c of $('#chips').children) c.setAttribute('aria-pressed', c === b); renderList(); });
+for (const id of ['#q', '#area', '#sort']) $(id).addEventListener('input', renderList);
+$('#form').addEventListener('submit', save);
+$('#form').addEventListener('change', syncForm);
+$('#cancel').addEventListener('click', closeForm);
+$('#del').addEventListener('click', del);
+$('#seentoday').addEventListener('click', () => { $('#f-seen').value = today(); });
+$('#sheet').addEventListener('click', e => { if (e.target === $('#sheet')) closeForm(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeForm(); });
+$('#f-photo').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  try { photoNew = await shrink(f); showImg(photoNew); $('#ferr').textContent = ''; }
+  catch { $('#ferr').textContent = 'That photo couldn’t be read. Try a JPEG or PNG.'; }
+});
+$('#rmphoto').addEventListener('click', () => { photoNew = null; showImg(null); $('#f-photo').value = ''; });
+$('#tundo').addEventListener('click', () => { const f = undoFn; $('#toast').hidden = true; undoFn = null; if (f) f(); });
+$('#csv').addEventListener('click', () => {
+  const text = csv(), box = $('#csvbox');
+  const fallback = () => { box.value = text; box.hidden = false; box.focus(); box.select(); toast('Select the text below and copy it'); };
+  try { navigator.clipboard.writeText(text).then(() => toast('Copied ' + dogs.size + ' dogs as CSV'), fallback); } catch { fallback(); }
+});
+$('#clearex').addEventListener('click', async () => {
+  const ex = [...dogs.values()].filter(d => d.example);
+  if (!db) { ex.forEach(d => dogs.delete(d.id)); render(); return; }
+  $('#clearex').disabled = true;
+  try { for (const d of ex) { await db.doc('dogs/' + d.id).delete(); if (d.hasPhoto) await db.doc('photos/' + d.id).delete().catch(() => {}); } toast('Examples removed'); }
+  catch (e) { toast(dbError(e)); }
+  finally { $('#clearex').disabled = false; }
+});
+
+/* ---------- board ---------- */
+const posts = new Map();
+let pfilter = 'all', pediting = null;
+const PT = {rescue: 'Rescue', feeding: 'Feeding', drive: 'Drive', news: 'Announcement'};
+function cleanPost(id, p) {
+  p = p || {};
+  return {id, type: pick(p.type, Object.keys(PT), 'news'), area: str(p.area, 60) || 'No area', title: str(p.title, 80) || 'Untitled',
+    body: str(p.body, 600), date: dayNum(p.date) == null ? '' : p.date, done: p.done === true, example: p.example === true,
+    added: typeof p.added === 'number' ? p.added : 0, updated: typeof p.updated === 'number' ? p.updated : 0};
+}
+function renderBoard() {
+  const labels = new Map();
+  for (const x of [...dogs.values(), ...posts.values()]) { const k = akey(x.area); if (!labels.has(k)) labels.set(k, x.area.trim()); }
+  const opts = [...labels].sort((a, b) => a[1].localeCompare(b[1]));
+  const sel = $('#parea'), cur = sel.value;
+  sel.innerHTML = '<option value="">All areas</option>' + opts.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('');
+  sel.value = opts.some(([k]) => k === cur) ? cur : '';
+  const ak = sel.value, showAll = $('#pshow').value === 'all';
+  const list = [...posts.values()].filter(p => (!ak || akey(p.area) === ak) && (pfilter === 'all' || p.type === pfilter) && (showAll || !p.done))
+    .sort((a, b) => (a.done - b.done) || ((b.type === 'rescue') - (a.type === 'rescue')) || b.updated - a.updated);
+  $('#pcount').textContent = posts.size ? `Showing ${list.length} of ${posts.size} posts` : '';
+  $('#plist').innerHTML = list.map(p => `<li><button class="post${p.done ? ' done' : ''}" data-pid="${esc(p.id)}">
+    <span class="ptype ${p.type}">${esc(PT[p.type])}</span>${p.example ? '<em class="ex">Example</em>' : ''}${p.done ? ' <small>Closed</small>' : ''}
+    <strong class="ph">${esc(p.title)}</strong>
+    <small>${esc(p.area)}${p.date ? ' · ' + esc(fmt(p.date)) : ''}</small>
+    ${p.body ? `<span class="pb">${esc(p.body)}</span>` : ''}</button></li>`).join('');
+  const e = $('#pempty');
+  e.hidden = list.length > 0;
+  e.textContent = mode === 'loading' ? 'Loading posts…' : posts.size ? 'No posts match these filters.' : canWrite ? 'No posts yet. Tap "New post" to add the first one.' : 'No posts yet.';
+  $('#addpost').hidden = !canWrite;
+}
+function openPost(id) {
+  const p = id ? posts.get(id) : null;
+  pediting = p ? p.id : null;
+  $('#ptitle').textContent = p ? PT[p.type] + ' post' : 'New post';
+  $('#psub').textContent = p ? (p.example ? 'This is a made-up example post.' : 'Update this post, or mark it closed.') : 'Share a rescue, a feeding round, a drive or news for an area.';
+  radio('ptype', p ? p.type : 'rescue');
+  $('#p-area').value = p ? p.area : ($('#parea').value ? $('#parea').selectedOptions[0].textContent : '');
+  $('#p-date').value = p ? p.date : ''; $('#p-title').value = p ? p.title : ''; $('#p-body').value = p ? p.body : ''; $('#p-done').checked = p ? p.done : false;
+  $('#perr').textContent = ''; $('#pdel').hidden = !p || !canWrite; $('#psave').hidden = !canWrite; $('#psave').textContent = p ? 'Save' : 'Post';
+  for (const el of $('#pform').elements) if (el.id !== 'pcancel') el.disabled = !canWrite;
+  $('#psheet').hidden = false; document.body.style.overflow = 'hidden';
+  setTimeout(() => (canWrite ? $('#p-title') : $('#pcancel')).focus(), 30);
+}
+function closePost() { $('#psheet').hidden = true; document.body.style.overflow = ''; pediting = null; }
+async function savePost(ev) {
+  ev.preventDefault();
+  if (!canWrite) return;
+  const title = $('#p-title').value.trim(), area = $('#p-area').value.trim();
+  const err = !title ? 'Add a headline.' : !area ? 'Add an area or street.' : '';
+  if (err) { $('#perr').textContent = err; return; }
+  const old = pediting ? posts.get(pediting) : null;
+  const id = old ? old.id : 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const rec = {type: radioVal('ptype') || 'news', area, title, body: $('#p-body').value.trim(), date: $('#p-date').value, done: $('#p-done').checked,
+    example: !!(old && old.example), added: old ? old.added : Date.now(), updated: Date.now()};
+  if (!db) { posts.set(id, cleanPost(id, rec)); render(); closePost(); toast('Saved on this screen only'); return; }
+  const btn = $('#psave'), lbl = btn.textContent; btn.disabled = true; btn.textContent = 'Saving…';
+  try { await db.doc('posts/' + id).set(rec); closePost(); toast(old ? 'Changes saved' : 'Posted'); }
+  catch (e) { $('#perr').textContent = dbError(e); }
+  finally { btn.disabled = false; btn.textContent = lbl; }
+}
+async function delPost() {
+  const p = posts.get(pediting); if (!p) return;
+  const id = p.id, rec = {...p}; delete rec.id;
+  if (!db) { posts.delete(id); render(); closePost(); toast('Post removed', () => { posts.set(id, cleanPost(id, rec)); render(); }); return; }
+  try {
+    await db.doc('posts/' + id).delete(); closePost();
+    toast('Post removed', async () => { try { await db.doc('posts/' + id).set(rec); toast('Post is back'); } catch (e) { toast(dbError(e)); } });
+  } catch (e) { $('#perr').textContent = dbError(e); }
+}
+$('#t-board').addEventListener('click', () => setView('board'));
+$('#addpost').addEventListener('click', () => openPost(null));
+$('#plist').addEventListener('click', e => { const b = e.target.closest('.post'); if (b) openPost(b.dataset.pid); });
+$('#pchips').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; pfilter = b.dataset.p; for (const c of $('#pchips').children) c.setAttribute('aria-pressed', c === b); renderBoard(); });
+for (const id of ['#parea', '#pshow']) $(id).addEventListener('input', renderBoard);
+$('#pform').addEventListener('submit', savePost);
+$('#pcancel').addEventListener('click', closePost);
+$('#pdel').addEventListener('click', delPost);
+$('#psheet').addEventListener('click', e => { if (e.target === $('#psheet')) closePost(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#psheet').hidden) closePost(); });
+$('#clearex').addEventListener('click', async () => {
+  const ex = [...posts.values()].filter(p => p.example);
+  if (!db) { ex.forEach(p => posts.delete(p.id)); render(); return; }
+  try { for (const p of ex) await db.doc('posts/' + p.id).delete(); } catch (e) { toast(dbError(e)); }
+});
+
+/* ---------- data ---------- */
+render();
+function goLocal() {
+  mode = 'local'; render();
+  note('Saving isn’t available in this browser, so anything you add stays on this screen until you close it.');
+}
+const use = window.claude && window.claude.use;
+if (!use) goLocal();
+else {
+  use('db').then(d => {
+    if (!d) { goLocal(); return; }
+    db = d;
+    db.collection('posts').onSnapshot(snap => {
+      for (const ch of snap.docChanges()) {
+        if (ch.type === 'removed') posts.delete(ch.doc.id); else posts.set(ch.doc.id, cleanPost(ch.doc.id, ch.doc.data()));
+      }
+      render();
+    }, () => {});
+    db.collection('dogs').onSnapshot(snap => {
+      for (const ch of snap.docChanges()) {
+        if (ch.type === 'removed') dogs.delete(ch.doc.id); else dogs.set(ch.doc.id, clean(ch.doc.id, ch.doc.data()));
+      }
+      loaded = true; mode = 'live'; render();
+    }, () => { mode = 'live'; render(); });
+  }).catch(() => goLocal());
+}
+}
+</script>
+</body>
+</html>
